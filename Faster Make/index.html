@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faster Make — Облачное Управление</title>
+    <!-- Подключаем Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body { background-color: #121214; color: #e1e1e6; font-family: sans-serif; }
+    </style>
+</head>
+<body class="p-6">
+
+    <!-- НАВИГАЦИЯ -->
+    <header class="max-w-6xl mx-auto flex justify-between items-center border-b border-gray-800 pb-4 mb-6 gap-4">
+        <div class="flex items-center">
+            <img src="https://i.postimg.cc/L60b7r76/Logo-Fm.png" alt="Faster Make Logo" class="h-14 md:h-18 w-auto object-contain cursor-pointer hover:opacity-80 transition" onclick="location.reload()">
+        </div>
+        
+        <div id="auth-section">
+            <button id="login-btn" onclick="mockTelegramLogin()" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2 transition text-sm">
+                <span>Войти через Telegram</span>
+            </button>
+            <div id="user-profile" class="hidden flex items-center gap-4">
+                <span id="username-display" class="font-medium text-gray-300 text-sm"></span>
+                <button onclick="logout()" class="text-sm text-red-400 hover:underline">Выйти</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ИНФОРМАЦИЯ О КАМПАНИЯХ И АДМИНКА -->
+    <div class="max-w-6xl mx-auto bg-[#1a1a1e] border border-gray-800 p-5 rounded-2xl mb-8 shadow-xl">
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+            
+            <!-- Информационный блок -->
+            <div class="space-y-4 flex-grow w-full lg:w-auto">
+                <div>
+                    <span class="text-xs font-bold text-yellow-500 uppercase tracking-wider block mb-1">Выбранная кампания</span>
+                    <h2 id="active-theme-title" class="text-xl font-extrabold text-white flex items-center gap-2 flex-wrap">Загрузка данных...</h2>
+                </div>
+                
+                <!-- Блок предыдущих кампаний -->
+                <div id="previous-campaigns-section" class="pt-2 border-t border-gray-800/60 hidden">
+                    <span class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-2">Все компании</span>
+                    <div id="previous-campaigns-list" class="flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+            
+            <!-- АДМИН-ПАНЕЛЬ -->
+            <div id="admin-controls" class="hidden flex-col md:flex-row lg:flex-col xl:flex-row gap-3 w-full lg:w-auto shrink-0 justify-end border-t lg:border-t-0 border-gray-800 pt-4 lg:pt-0">
+                <div class="flex gap-2 flex-grow">
+                    <input type="text" id="new-campaign-input" placeholder="Название новой кампании..." class="bg-gray-900 border border-gray-700 rounded-lg p-2 text-sm text-white focus:outline-none focus:border-yellow-500 w-full">
+                    <button onclick="createNewCampaign()" class="bg-yellow-500 hover:bg-yellow-600 text-black font-black px-4 py-2 rounded-lg text-sm transition shrink-0 cursor-pointer">Создать компанию</button>
+                </div>
+                <div class="flex gap-2 w-full md:w-auto" id="toggle-buttons-container">
+                    <button id="toggle-submissions-btn" onclick="toggleSubmissions()" class="font-bold px-3 py-2 rounded-lg text-xs transition flex-1 md:flex-initial text-center"></button>
+                    <button id="toggle-voting-btn" onclick="toggleVoting()" class="font-bold px-3 py-2 rounded-lg text-xs transition flex-1 md:flex-initial text-center"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
+    <main class="max-w-6xl mx-auto">
+        <div class="mb-8 flex justify-between items-center gap-4 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
+                <h2 id="gallery-title" class="text-xl font-bold mr-2">Галерея концептов</h2>
+                <!-- Статус-плашки -->
+                <span id="submissions-status-badge" class="hidden text-xs bg-red-900/40 text-red-400 px-2.5 py-1 rounded-full font-bold border border-red-800/50">⚠️ Прием закрыт</span>
+                <span id="voting-status-badge" class="hidden text-xs px-2.5 py-1 rounded-full font-bold border"></span>
+            </div>
+            <button id="open-upload-btn" onclick="openUploadModal()" class="hidden bg-yellow-500 hover:bg-yellow-600 text-black font-extrabold py-2.5 px-6 rounded-xl transition shadow-lg shadow-yellow-500/20">
+                + Выложить скин
+            </button>
+        </div>
+
+        <!-- ГАЛЕРЕЯ СКИНОВ -->
+        <div id="skins-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+            <!-- Карточки -->
+        </div>
+    </main>
+
+    <!-- МОДАЛЬНОЕ ОКНО -->
+    <div id="upload-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center hidden p-4 backdrop-blur-sm z-50">
+        <div class="bg-[#1a1a1e] border border-gray-800 p-6 rounded-2xl w-full max-w-md relative">
+            <h3 id="modal-title" class="text-xl font-bold mb-4 text-white">Новый концепт скина</h3>
+            <form id="skin-form" onsubmit="handleFormSubmit(event)">
+                <div class="mb-4">
+                    <label class="block text-sm text-gray-400 mb-1">Название скина</label>
+                    <input type="text" id="skin-title" required class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white focus:outline-none focus:border-yellow-500">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm text-gray-400 mb-1">Файл изображения</label>
+                    <input type="file" id="skin-file" accept="image/*" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-sm text-white file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-gray-800 file:text-gray-300 hover:file:bg-gray-700 focus:outline-none">
+                    <p id="file-note" class="text-xs text-gray-500 mt-1 hidden">Оставьте пустым, если не хотите менять фото</p>
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm text-gray-400 mb-1">Описание идеи</label>
+                    <textarea id="skin-desc" rows="3" required class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white focus:outline-none focus:border-yellow-500"></textarea>
+                </div>
+                <div class="flex justify-end gap-3">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 text-gray-400 hover:text-white cursor-pointer">Отмена</button>
+                    <button type="submit" id="submit-btn" class="bg-yellow-500 hover:bg-yellow-600 text-black font-bold px-4 py-2 rounded-lg cursor-pointer">Опубликовать</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ЛОГИКА САЙТА: ТОЛЬКО NETLIFY (Netlify Function + Netlify Blobs) -->
+    <script>
+        const API_URL = '/.netlify/functions/api';
+
+        let currentUser = JSON.parse(localStorage.getItem('user')) || null;
+        let selectedCampaignId = parseInt(localStorage.getItem('selectedCampaignId')) || null;
+        let editingSkinId = null;
+        let campaigns = [];
+        let skins = [];
+
+        async function api(action, payload = {}) {
+            const response = await fetch(API_URL, {
+                method: action === 'get' ? 'GET' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: action === 'get' ? undefined : JSON.stringify({ action, ...payload })
+            });
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.error) {
+                throw new Error(result.error || `Ошибка сервера (${response.status})`);
+            }
+            return result;
+        }
+
+        async function init() {
+            try {
+                const data = await api('get');
+                campaigns = data.campaigns || [];
+                skins = (data.skins || []).map(s => ({
+                    ...s,
+                    campaignId: parseInt(s.campaignId),
+                    likedBy: s.likedBy || []
+                }));
+
+                if (campaigns.length > 0 && (!selectedCampaignId || !campaigns.find(c => c.id === selectedCampaignId))) {
+                    selectedCampaignId = campaigns[campaigns.length - 1].id;
+                    localStorage.setItem('selectedCampaignId', selectedCampaignId);
+                }
+
+                updateCampaignsUI();
+                updateSubmissionsUI();
+                updateAuthUI();
+                renderSkins();
+            } catch (err) {
+                console.error("Ошибка загрузки Netlify:", err);
+                document.getElementById('active-theme-title').innerText = "Ошибка загрузки данных";
+                document.getElementById('skins-grid').innerHTML =
+                    `<div class="col-span-full text-center py-12 text-red-400 text-sm">
+                        Не удалось подключиться к Netlify Functions.<br>
+                        Проверьте, что сайт задеплоен вместе с папкой <b>netlify/functions</b>.
+                    </div>`;
+            }
+        }
+
+        function getActiveCampaign() {
+            return campaigns.length > 0 ? campaigns[campaigns.length - 1] : null;
+        }
+
+        function updateCampaignsUI() {
+            const currentSelectedCamp = campaigns.find(c => c.id === selectedCampaignId);
+            const titleEl = document.getElementById('active-theme-title');
+            const prevSection = document.getElementById('previous-campaigns-section');
+            const prevList = document.getElementById('previous-campaigns-list');
+
+            prevList.innerHTML = '';
+
+            if (!currentSelectedCamp) {
+                titleEl.innerText = "Нет созданных кампаний";
+                document.getElementById('gallery-title').innerText = "Галерея пуста";
+                prevSection.classList.add('hidden');
+                return;
+            }
+
+            titleEl.innerText = currentSelectedCamp.name;
+
+            if (currentUser && currentUser.isAdmin) {
+                titleEl.innerHTML += `
+                    <div class="flex gap-1 ml-2">
+                        <button onclick="renameCampaign(${currentSelectedCamp.id})" class="text-sm bg-gray-800 hover:bg-yellow-500 hover:text-black text-gray-400 p-1.5 rounded transition cursor-pointer" title="Переименовать">✏️</button>
+                        <button onclick="deleteCampaign(${currentSelectedCamp.id})" class="text-sm bg-gray-800 hover:bg-red-500 hover:text-white text-gray-400 p-1.5 rounded transition cursor-pointer" title="Удалить кампанию">🗑️</button>
+                    </div>`;
+            }
+
+            if (campaigns.length > 0) {
+                prevSection.classList.remove('hidden');
+
+                [...campaigns].reverse().forEach(camp => {
+                    const container = document.createElement('div');
+                    container.className = "flex items-center bg-gray-900 rounded-lg border border-gray-800 overflow-hidden shadow-sm";
+
+                    const btn = document.createElement('button');
+                    btn.onclick = () => selectCampaign(camp.id);
+                    btn.className = `text-xs px-3 py-1.5 font-bold transition cursor-pointer ${selectedCampaignId === camp.id ? 'bg-yellow-500 text-black border-yellow-500' : 'text-gray-400 hover:text-gray-200'}`;
+                    btn.innerText = camp.name;
+                    container.appendChild(btn);
+
+                    if (currentUser && currentUser.isAdmin) {
+                        const editBtn = document.createElement('button');
+                        editBtn.onclick = (e) => { e.stopPropagation(); renameCampaign(camp.id); };
+                        editBtn.className = "bg-gray-800 hover:bg-yellow-500 hover:text-black text-gray-400 text-xs px-2.5 py-1.5 transition border-l border-gray-750 cursor-pointer";
+                        editBtn.innerText = "✏️";
+                        container.appendChild(editBtn);
+
+                        const delBtn = document.createElement('button');
+                        delBtn.onclick = (e) => { e.stopPropagation(); deleteCampaign(camp.id); };
+                        delBtn.className = "bg-gray-800 hover:bg-red-500 hover:text-white text-gray-400 text-xs px-2.5 py-1.5 transition border-l border-gray-750 cursor-pointer";
+                        delBtn.innerText = "🗑️";
+                        container.appendChild(delBtn);
+                    }
+
+                    prevList.appendChild(container);
+                });
+            }
+
+            document.getElementById('gallery-title').innerText = `Галерея: ${currentSelectedCamp.name}`;
+        }
+
+        async function renameCampaign(id) {
+            if (!currentUser || !currentUser.isAdmin) return;
+            const camp = campaigns.find(c => c.id === id);
+            if (!camp) return;
+
+            const newName = prompt("Введите новое название для этой кампании:", camp.name);
+            if (newName && newName.trim()) {
+                await api('renameCampaign', { id, name: newName.trim() });
+                await init();
+            }
+        }
+
+        async function deleteCampaign(id) {
+            if (!currentUser || !currentUser.isAdmin) return;
+            const camp = campaigns.find(c => c.id === id);
+            if (!camp) return;
+
+            if (confirm(`Удалить кампанию «${camp.name}»?\nВсе скины внутри сотрутся автоматически.`)) {
+                await api('deleteCampaign', { id });
+                if (selectedCampaignId === id) {
+                    selectedCampaignId = null;
+                    localStorage.removeItem('selectedCampaignId');
+                }
+                await init();
+            }
+        }
+
+        async function createNewCampaign() {
+            if (!currentUser || !currentUser.isAdmin) return;
+            const input = document.getElementById('new-campaign-input');
+            const name = input.value.trim();
+            if (!name) return;
+
+            await api('createCampaign', { name });
+            input.value = '';
+            await init();
+        }
+
+        function selectCampaign(id) {
+            selectedCampaignId = id;
+            localStorage.setItem('selectedCampaignId', selectedCampaignId);
+            init();
+        }
+
+        async function toggleSubmissions() {
+            if (!currentUser || !currentUser.isAdmin) return;
+            const camp = campaigns.find(c => c.id === selectedCampaignId);
+            if (!camp) return;
+
+            await api('toggleSubmissions', { id: selectedCampaignId });
+            await init();
+        }
+
+        async function toggleVoting() {
+            if (!currentUser || !currentUser.isAdmin) return;
+            const camp = campaigns.find(c => c.id === selectedCampaignId);
+            if (!camp) return;
+
+            await api('toggleVoting', { id: selectedCampaignId });
+            await init();
+        }
+
+        function updateSubmissionsUI() {
+            const currentSelectedCamp = campaigns.find(c => c.id === selectedCampaignId);
+            const subBtn = document.getElementById('toggle-submissions-btn');
+            const voteBtn = document.getElementById('toggle-voting-btn');
+            const subBadge = document.getElementById('submissions-status-badge');
+            const voteBadge = document.getElementById('voting-status-badge');
+            const togglesContainer = document.getElementById('toggle-buttons-container');
+
+            if (!currentSelectedCamp) {
+                togglesContainer.classList.add('hidden');
+                subBadge.classList.add('hidden');
+                voteBadge.classList.add('hidden');
+                return;
+            } else {
+                togglesContainer.classList.remove('hidden');
+            }
+
+            if (currentSelectedCamp.submissionsOpen) {
+                subBtn.innerText = "⏸ Закрыть прием";
+                subBtn.className = "bg-red-900/40 text-red-400 hover:bg-red-900/60 border border-red-800 font-bold px-3 py-2 rounded-lg text-xs transition flex-1 md:flex-initial text-center cursor-pointer";
+                subBadge.classList.add('hidden');
+            } else {
+                subBtn.innerText = "▶️ Открыть прием";
+                subBtn.className = "bg-green-900/40 text-green-400 hover:bg-green-900/60 border border-green-800 font-bold px-3 py-2 rounded-lg text-xs transition flex-1 md:flex-initial text-center cursor-pointer";
+                subBadge.classList.remove('hidden');
+            }
+
+            if (currentSelectedCamp.votingOpen) {
+                voteBtn.innerText = "⏸ Закрыть Голоса";
+                voteBtn.className = "bg-amber-950 text-amber-400 hover:bg-amber-900 border border-amber-800 font-bold px-3 py-2 rounded-lg text-xs transition flex-1 md:flex-initial text-center cursor-pointer";
+                voteBadge.innerText = "🗳️ Голосование активно";
+                voteBadge.className = "text-xs bg-purple-900/40 text-purple-400 px-2.5 py-1 rounded-full font-bold border border-purple-800/50";
+                voteBadge.classList.remove('hidden');
+            } else {
+                voteBtn.innerText = "▶️ Открыть Голоса";
+                voteBtn.className = "bg-purple-900/40 text-purple-400 hover:bg-purple-900/60 border border-purple-800 font-bold px-3 py-2 rounded-lg text-xs transition flex-1 md:flex-initial text-center cursor-pointer";
+                voteBadge.innerText = "🔒 Голосование закрыто";
+                voteBadge.className = "text-xs bg-gray-950 text-gray-500 px-2.5 py-1 rounded-full font-bold border border-gray-850";
+                voteBadge.classList.remove('hidden');
+            }
+        }
+
+        function mockTelegramLogin() {
+            const username = prompt("Введите ваш юзернейм в Telegram:");
+            if (!username) return;
+            if (!username.startsWith('@')) { alert("Юзернейм должен начинаться с @"); return; }
+
+            if (username === '@This_User_Is_UwU') {
+                const password = prompt("Введите пароль администратора:");
+                if (password === '1029384756') {
+                    currentUser = { username: username, isAdmin: true };
+                } else { alert("Неверный пароль!"); return; }
+            } else {
+                currentUser = { username: username, isAdmin: false };
+            }
+
+            localStorage.setItem('user', JSON.stringify(currentUser));
+            init();
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('user');
+            init();
+        }
+
+        function updateAuthUI() {
+            const loginBtn = document.getElementById('login-btn');
+            const userProfile = document.getElementById('user-profile');
+            const usernameDisplay = document.getElementById('username-display');
+            const openUploadBtn = document.getElementById('open-upload-btn');
+            const adminControls = document.getElementById('admin-controls');
+            const currentSelectedCamp = campaigns.find(c => c.id === selectedCampaignId);
+
+            if (currentUser) {
+                loginBtn.classList.add('hidden');
+                userProfile.classList.remove('hidden');
+                usernameDisplay.innerText = currentUser.username + (currentUser.isAdmin ? " (Админ)" : "");
+
+                if (currentSelectedCamp && (currentSelectedCamp.submissionsOpen || currentUser.isAdmin)) {
+                    openUploadBtn.classList.remove('hidden');
+                } else {
+                    openUploadBtn.classList.add('hidden');
+                }
+
+                if (currentUser.isAdmin) {
+                    adminControls.classList.remove('hidden');
+                    adminControls.classList.add('flex');
+                } else {
+                    adminControls.classList.add('hidden');
+                    adminControls.classList.remove('flex');
+                }
+            } else {
+                loginBtn.classList.remove('hidden');
+                userProfile.classList.add('hidden');
+                openUploadBtn.classList.add('hidden');
+                adminControls.classList.add('hidden');
+                adminControls.classList.remove('flex');
+            }
+        }
+
+        function openUploadModal() {
+            editingSkinId = null;
+            document.getElementById('modal-title').innerText = "Новый концепт скина";
+            document.getElementById('skin-file').required = true;
+            document.getElementById('file-note').classList.add('hidden');
+            document.getElementById('skin-form').reset();
+            document.getElementById('upload-modal').classList.remove('hidden');
+        }
+
+        function openEditModal(id) {
+            const skin = skins.find(s => s.id === id);
+            if (!skin) return;
+
+            editingSkinId = id;
+            document.getElementById('modal-title').innerText = "Редактировать концепт";
+            document.getElementById('skin-title').value = skin.title;
+            document.getElementById('skin-desc').value = skin.desc;
+            document.getElementById('skin-file').required = false;
+            document.getElementById('file-note').classList.remove('hidden');
+            document.getElementById('upload-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('upload-modal').classList.add('hidden');
+            editingSkinId = null;
+        }
+
+        async function handleFormSubmit(event) {
+            event.preventDefault();
+            if (!currentUser) return;
+
+            const title = document.getElementById('skin-title').value;
+            const desc = document.getElementById('skin-desc').value;
+            const fileInput = document.getElementById('skin-file');
+            const file = fileInput.files[0];
+
+            if (editingSkinId) {
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = async function(e) {
+                        await api('updateSkin', { id: editingSkinId, title, desc, img: e.target.result });
+                        closeModal();
+                        await init();
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    await api('updateSkin', { id: editingSkinId, title, desc });
+                    closeModal();
+                    await init();
+                }
+            } else {
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    await api('createSkin', {
+                        campaignId: selectedCampaignId,
+                        title,
+                        img: e.target.result,
+                        desc,
+                        author: currentUser.username
+                    });
+                    closeModal();
+                    await init();
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        async function userDeleteSkin(id) {
+            if (confirm("Вы уверены, что хотите удалить свой скин?")) {
+                await api('deleteSkin', { id });
+                await init();
+            }
+        }
+
+        async function setRank(id, rank) {
+            if (!currentUser || !currentUser.isAdmin) return;
+            await api('setRank', { id, rank });
+            await init();
+        }
+
+        async function adminDeleteSkin(id) {
+            if (confirm("[АДМИН] Удалить этот концепт безвозвратно?")) {
+                await api('deleteSkin', { id });
+                await init();
+            }
+        }
+
+        async function likeSkin(id) {
+            if (!currentUser) { alert("Войдите через Telegram, чтобы голосовать!"); return; }
+
+            const currentSelectedCamp = campaigns.find(c => c.id === selectedCampaignId);
+            if (!currentSelectedCamp || !currentSelectedCamp.votingOpen) {
+                alert("Голосование для этой кампании закрыто или еще не началось!");
+                return;
+            }
+
+            await api('likeSkin', { id, username: currentUser.username });
+            await init();
+        }
+
+        function renderSkins() {
+            const grid = document.getElementById('skins-grid');
+            grid.innerHTML = '';
+
+            const filteredSkins = skins.filter(skin => skin.campaignId === selectedCampaignId);
+            const sortedSkins = [...filteredSkins].sort((a, b) => {
+                const getRankWeight = (rank) => {
+                    if (rank === 'winner') return 2;
+                    if (rank === 'runner-up') return 1;
+                    return 0;
+                };
+                const weightA = getRankWeight(a.rank);
+                const weightB = getRankWeight(b.rank);
+                if (weightA !== weightB) return weightB - weightA;
+                return b.id - a.id;
+            });
+
+            const currentSelectedCamp = campaigns.find(c => c.id === selectedCampaignId);
+            const isSubOpen = currentSelectedCamp ? currentSelectedCamp.submissionsOpen : false;
+            const isVotingOpen = currentSelectedCamp ? currentSelectedCamp.votingOpen : false;
+
+            sortedSkins.forEach(skin => {
+                const hasLiked = currentUser && skin.likedBy && skin.likedBy.includes(currentUser.username);
+                const isAuthor = currentUser && currentUser.username === skin.author;
+
+                let rankBadge = '';
+                if (skin.rank === 'winner') rankBadge = '<span class="absolute top-2 left-2 bg-yellow-500 text-black px-2 py-1 rounded-lg text-xs font-black flex items-center gap-1 shadow-lg z-10">⭐ Топ-1</span>';
+                if (skin.rank === 'runner-up') rankBadge = '<span class="absolute top-2 left-2 bg-blue-500 text-white px-2 py-1 rounded-lg text-xs font-black flex items-center gap-1 shadow-lg z-10">🏅 Топ-2</span>';
+
+                let userMenu = '';
+                if (isAuthor && isSubOpen) {
+                    userMenu = `
+                        <div class="mt-2 flex gap-2 justify-start">
+                            <button onclick="openEditModal(${skin.id})" class="text-xs bg-gray-800 text-gray-300 hover:text-white px-2 py-1 rounded border border-gray-700 transition cursor-pointer">✏️ Изменить</button>
+                            <button onclick="userDeleteSkin(${skin.id})" class="text-xs bg-red-950/20 text-red-400 hover:bg-red-900/40 px-2 py-1 rounded border border-red-900/30 transition cursor-pointer">🗑️ Удалить</button>
+                        </div>`;
+                }
+
+                let adminMenu = '';
+                if (currentUser && currentUser.isAdmin) {
+                    adminMenu = `
+                        <div class="mt-3 pt-3 border-t border-gray-800 flex flex-col gap-1.5">
+                            <span class="text-[9px] text-yellow-500 font-bold uppercase tracking-wider">Администрирование:</span>
+                            <div class="flex gap-1 justify-between flex-wrap">
+                                <button onclick="setRank(${skin.id}, 'winner')" class="bg-yellow-600/20 text-yellow-400 hover:bg-yellow-500 hover:text-black text-[11px] px-2 py-0.5 rounded transition font-bold cursor-pointer">⭐ Топ-1</button>
+                                <button onclick="setRank(${skin.id}, 'runner-up')" class="bg-blue-600/20 text-blue-400 hover:bg-blue-500 hover:text-white text-[11px] px-2 py-0.5 rounded transition font-bold cursor-pointer">🏅 Топ-2</button>
+                                <button onclick="setRank(${skin.id}, null)" class="bg-gray-800 text-gray-400 hover:bg-gray-700 text-[11px] px-1 py-0.5 rounded transition cursor-pointer">Сброс</button>
+                                <button onclick="adminDeleteSkin(${skin.id})" class="bg-red-900 text-white hover:bg-red-600 text-[11px] px-2 py-0.5 rounded transition font-bold cursor-pointer">❌</button>
+                            </div>
+                        </div>`;
+                }
+
+                let likeBtnClass = "";
+                if (isVotingOpen) {
+                    likeBtnClass = hasLiked
+                        ? 'bg-yellow-500 text-black hover:bg-yellow-600 cursor-pointer'
+                        : 'bg-gray-800 text-gray-200 hover:bg-gray-700 cursor-pointer';
+                } else {
+                    likeBtnClass = hasLiked
+                        ? 'bg-yellow-600/30 text-yellow-500/70 cursor-not-allowed border border-yellow-600/20'
+                        : 'bg-gray-900/50 text-gray-600 cursor-not-allowed border border-gray-850';
+                }
+
+                const card = document.createElement('div');
+                card.className = "bg-[#1a1a1e] rounded-2xl overflow-hidden border border-gray-800 flex flex-col justify-between hover:border-gray-700 transition relative shadow-md";
+
+                card.innerHTML = `
+                    <div class="relative w-full aspect-square bg-gray-900 overflow-hidden shrink-0">
+                        ${rankBadge}
+                        <img src="${skin.img}" alt="${skin.title}" class="w-full h-full object-cover">
+                    </div>
+                    <div class="p-4 flex-grow flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start mb-2 gap-2">
+                                <h3 class="text-lg font-bold text-white line-clamp-1">${skin.title}</h3>
+                                <span class="text-[11px] bg-gray-850 px-2.5 py-1 rounded-full text-gray-400 truncate max-w-[120px] border border-gray-800">${skin.author}</span>
+                            </div>
+                            <p class="text-sm text-gray-400 mb-2 line-clamp-2">${skin.desc}</p>
+                            ${userMenu}
+                        </div>
+                        <div class="mt-4">
+                            <div class="flex justify-between items-center pt-2 border-t border-gray-800/60">
+                                <span class="text-[10px] text-gray-650">ID: ${skin.id.toString().slice(-4)}</span>
+                                <button onclick="likeSkin(${skin.id})" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition font-bold text-sm ${likeBtnClass}">
+                                    ❤️ <span>${skin.likes}</span>
+                                </button>
+                            </div>
+                            ${adminMenu}
+                        </div>
+                    </div>`;
+                grid.appendChild(card);
+            });
+
+            if (sortedSkins.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center py-12 text-gray-500 text-sm">В этой кампании еще нет выложенных скинов. Стань первым!</div>';
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
